@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Runtime data (auto-generated on first run)
+data/.key
+data/users.enc
+data/rooms.json
+rooms/
+
+# Coursework report — not for the repo
+project_report.html
+Report.docx
