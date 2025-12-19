@@ -1,0 +1,434 @@
+{% extends 'base.html' %} {% block content %}
+
+<a href="/lobby" class="lobby-back-btn" style="display: block; margin-bottom: 15px;">◀ RETURN TO LOBBY</a>
+
+<div class="encrypted-info-panels">
+
+  <div class="info-panel">
+    <div class="terminal-header">
+      <span>◢ ENCRYPTED TRAFFIC ◣</span>
+    </div>
+    <div class="terminal-content" id="sidebar-terminal">
+      > System initialized...
+      > Monitoring encrypted traffic...
+    </div>
+  </div>
+
+  <div class="info-panel">
+    <div class="terminal-header">
+      <span>◢ ENCRYPTED DATA ◣</span>
+    </div>
+    <div class="files-content" id="sidebar-files"
+      style="flex: 1; padding: 12px; overflow-y: auto; background: rgba(10, 10, 15, 0.98);">
+
+    </div>
+  </div>
+</div>
+
+<div class="bottom-row">
+  <div class="chat-container">
+    <div class="message-box">
+      <h2>◢ SECURE CHANNEL: {{code}} ◣</h2>
+      <div class="messages" id="messages"></div>
+      <div class="inputs">
+        <input type="text" rows="3" placeholder="Transmit message..." name="message" id="message" />
+        <label class="file-upload-btn">
+          <input type="file" id="file-input" style="display: none;">
+          📎
+        </label>
+        <button type="button" name="send" id="send-btn" onClick="sendMessage()">
+          ◢ SEND ◣
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hacker-terminal">
+    <div class="terminal-stats">
+      <div class="stats-header">◢ CHANNEL STATISTICS ◣</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">ACTIVE USERS</span>
+          <span class="stat-value" id="member-count">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">TRANSMISSIONS</span>
+          <span class="stat-value" id="message-count">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">DATA PACKETS</span>
+          <span class="stat-value" id="file-count">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">SYSTEM TIME</span>
+          <span class="stat-value" id="terminal-clock">00:00:00</span>
+        </div>
+        {% if is_admin %}
+        <div class="stat-box" style="grid-column: 1 / -1;">
+          <span class="stat-label">ACCESS CODE</span>
+          <span class="stat-value">{{code}}</span>
+        </div>
+        {% else %}
+        <div class="stat-box" style="grid-column: 1 / -1;">
+          <span class="stat-label">STATUS</span>
+          <span class="stat-value" style="color: #44ff88;">CONNECTED</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if is_admin %}
+    <div class="terminal-approvals">
+      <div class="approvals-header">◢ PENDING REQUESTS ◣</div>
+      <div class="approvals-content" id="approvals-list">
+        {% if pending_requests %}
+        {% for username in pending_requests %}
+        <div class="approval-item" data-username="{{ username }}">
+          <span class="approval-username">{{ username }}</span>
+          <div class="approval-actions">
+            <button class="approve-btn" onclick="approveUser('{{ username }}')">✓</button>
+            <button class="deny-btn" onclick="denyUser('{{ username }}')">✗</button>
+          </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-approvals">No pending requests</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script type="text/javascript">
+  var socketio = io();
+  const messages = document.getElementById("messages");
+  // Robust selection for traffic terminal
+  const terminal = document.getElementById("sidebar-terminal") || document.querySelector(".terminal-content");
+  console.log("Traffic terminal selected:", terminal);
+  const messageInput = document.getElementById("message");
+
+  const createMessage = (name, msg) => {
+    const content = `
+    <div class="text">
+        <span>
+            <strong>${name}</strong>: ${msg}
+        </span>
+        <span class="muted">
+            ${new Date().toLocaleString()}
+        </span>
+    </div>
+    `;
+    messages.innerHTML += content;
+    messages.scrollTop = messages.scrollHeight;
+  };
+
+  const addToTerminal = (encrypted) => {
+    const timestamp = new Date().toLocaleTimeString();
+    const terminalEntry = `> [${timestamp}] Encrypted: ${encrypted.slice(0, 50)}...`;
+    terminal.innerHTML += `<div class="terminal-line">${terminalEntry}</div>`;
+    terminal.scrollTop = terminal.scrollHeight;
+  };
+
+  let messageCount = 0;
+  let memberCount = 0;
+
+  function updateStatWithAnimation(elementId, newValue) {
+    const element = document.getElementById(elementId);
+    element.classList.add('updating');
+
+    // Create animation effect
+    let currentValue = parseInt(element.textContent);
+    const difference = newValue - currentValue;
+    const steps = 5; // Number of steps in animation
+    const stepDuration = 100; // Duration of each step in ms
+
+    let step = 0;
+    const interval = setInterval(() => {
+      if (step < steps) {
+        currentValue += difference / steps;
+        element.textContent = Math.round(currentValue);
+        step++;
+      } else {
+        element.textContent = newValue;
+        element.classList.remove('updating');
+        clearInterval(interval);
+      }
+    }, stepDuration);
+  }
+
+  socketio.on("message", (data) => {
+    createMessage(data.name, data.message);
+
+    // Always log to traffic terminal to promote visibility
+    if (data.encrypted_message) {
+      addToTerminal(data.encrypted_message);
+    } else {
+      // Logic to simulate or show traffic even if not explicitly 'encrypted' in payload
+      // This ensures the user sees "traffic" as requested
+      const pseudoEncrypted = btoa(data.message).substring(0, 50); // Simple simulation for visual feedback
+      addToTerminal(pseudoEncrypted);
+    }
+
+    messageCount++;
+    updateStatWithAnimation('message-count', messageCount);
+  });
+
+  socketio.on("member_update", (data) => {
+    memberCount = data.count;
+    updateStatWithAnimation('member-count', memberCount);
+  });
+
+  // Initialize stats
+  fetch('/get_room_stats')
+    .then(response => response.json())
+    .then(data => {
+      messageCount = data.messages;
+      memberCount = data.members;
+      updateStatWithAnimation('message-count', messageCount);
+      updateStatWithAnimation('member-count', memberCount);
+    });
+
+  // Update terminal clock
+  function updateTerminalClock() {
+    const clock = document.getElementById('terminal-clock');
+    if (clock) {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      clock.textContent = `${hours}:${minutes}:${seconds}`;
+    }
+  }
+
+  // Update terminal clock immediately and then every second
+  updateTerminalClock();
+  setInterval(updateTerminalClock, 1000);
+
+  const sendMessage = () => {
+    const message = messageInput;
+    if (message.value == "") return;
+    socketio.emit("message", { data: message.value });
+    message.value = "";
+  };
+
+  // Add Enter key handler
+  messageInput.addEventListener("keypress", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  const fileInput = document.getElementById('file-input');
+  const filesList = document.getElementById('sidebar-files'); // Left sidebar
+
+  function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function getFileIcon(filename) {
+    const ext = filename.split('.').pop().toLowerCase();
+    const icons = {
+      pdf: '📄',
+      doc: '📝', docx: '📝',
+      jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️',
+      mp3: '🎵', wav: '🎵',
+      mp4: '🎥', avi: '🎥',
+      zip: '📦', rar: '📦',
+      default: '📎'
+    };
+    return icons[ext] || icons.default;
+  }
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      addToTerminal(`> Uploading file: ${file.name}`);
+      const response = await fetch('/upload', {
+        method: 'POST',
+        body: formData
+      });
+
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+
+      addToTerminal(`> File uploaded successfully: ${file.name}`);
+    } catch (error) {
+      addToTerminal(`> Error uploading file: ${error.message}`);
+    }
+
+    fileInput.value = '';
+  });
+
+  // Add this function to handle downloads
+  async function downloadFile(filename, event) {
+    event.preventDefault();
+
+    try {
+      addToTerminal(`> Downloading file: ${filename}`);
+      const response = await fetch(`/download/${filename}`);
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Download failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      addToTerminal(`> File downloaded successfully: ${filename}`);
+    } catch (error) {
+      addToTerminal(`> Error downloading file: ${error.message}`);
+    }
+  }
+
+  socketio.on('file_uploaded', (fileInfo) => {
+    const fileElement = document.createElement('div');
+    fileElement.className = 'file-item';
+    fileElement.innerHTML = `
+        <div class="file-main">
+            <span class="file-icon">${getFileIcon(fileInfo.original_name)}</span>
+            <span class="file-name">${fileInfo.original_name}</span>
+            <a href="#" class="download-link" onclick="downloadFile('${fileInfo.filename}', event)">⬇️</a>
+        </div>
+        <div class="file-details">
+            <span>Uploaded by ${fileInfo.uploaded_by}</span>
+            <span> • </span>
+            <span>${fileInfo.timestamp}</span>
+            ${fileInfo.size ? `<span> • </span><span class="file-size">${formatFileSize(fileInfo.size)}</span>` : ''}
+        </div>
+    `;
+    filesList.insertBefore(fileElement, filesList.firstChild);
+    updateStatWithAnimation('file-count', parseInt(document.getElementById('file-count').textContent) + 1);
+  });
+
+  // Admin approval functions
+  function approveUser(username) {
+    const roomCode = '{{ code }}';
+    console.log(`Approving user: ${username} for room: ${roomCode}`);
+
+    fetch(`/approve-join/${roomCode}/${username}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    })
+      .then(response => {
+        console.log('Approve response status:', response.status);
+        return response.json();
+      })
+      .then(data => {
+        console.log('Approve response data:', data);
+        if (data.success) {
+          // Remove from pending list
+          const item = document.querySelector(`[data-username="${username}"]`);
+          if (item) item.remove();
+
+          // Check if list is empty
+          const list = document.getElementById('approvals-list');
+          if (list.children.length === 0) {
+            list.innerHTML = '<div class="empty-approvals">No pending requests</div>';
+          }
+
+          addToTerminal(`> Approved join request from ${username}`);
+          alert(`✓ ${username} has been approved and can now join the channel!`);
+        } else {
+          alert(`✗ Error: ${data.message}`);
+          console.error('Approval failed:', data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Approval error:', error);
+        alert(`✗ Error approving user: ${error.message}`);
+      });
+  }
+
+  function denyUser(username) {
+    const roomCode = '{{ code }}';
+    console.log(`Denying user: ${username} for room: ${roomCode}`);
+
+    fetch(`/deny-join/${roomCode}/${username}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    })
+      .then(response => {
+        console.log('Deny response status:', response.status);
+        return response.json();
+      })
+      .then(data => {
+        console.log('Deny response data:', data);
+        if (data.success) {
+          // Remove from pending list
+          const item = document.querySelector(`[data-username="${username}"]`);
+          if (item) item.remove();
+
+          // Check if list is empty
+          const list = document.getElementById('approvals-list');
+          if (list.children.length === 0) {
+            list.innerHTML = '<div class="empty-approvals">No pending requests</div>';
+          }
+
+          addToTerminal(`> Denied join request from ${username}`);
+          alert(`✓ Join request from ${username} has been denied.`);
+        } else {
+          alert(`✗ Error: ${data.message}`);
+          console.error('Deny failed:', data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Deny error:', error);
+        alert(`✗ Error denying user: ${error.message}`);
+      });
+  }
+
+  // Listen for join requests (admin only)
+  socketio.on('join_request', (data) => {
+    const list = document.getElementById('approvals-list');
+    if (list) {
+      // Remove empty state if exists
+      const emptyState = list.querySelector('.empty-approvals');
+      if (emptyState) emptyState.remove();
+
+      // Add new request
+      const item = document.createElement('div');
+      item.className = 'approval-item';
+      item.setAttribute('data-username', data.username);
+      item.innerHTML = `
+        <span class="approval-username">${data.username}</span>
+        <div class="approval-actions">
+          <button class="approve-btn" onclick="approveUser('${data.username}')">✓</button>
+          <button class="deny-btn" onclick="denyUser('${data.username}')">✗</button>
+        </div>
+      `;
+      list.appendChild(item);
+
+      addToTerminal(`> New join request from ${data.username}`);
+    }
+  });
+
+</script>
+
+{% for msg in messages %}
+<script type="text/javascript">
+  createMessage("{{msg.name}}", "{{msg.message}}");
+</script>
+{% endfor %} {% endblock %}

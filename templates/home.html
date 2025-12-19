@@ -1,0 +1,71 @@
+{% extends 'base.html' %} {% block content %}
+<form method="post" class="buttons">
+  <h3>◢ NexGEN™ ◣</h3>
+  <h2>◢◤ SECURE ACCESS ◢◤</h2>
+  <div class="input-group">
+    <label>CALLSIGN:</label>
+    <input type="text" placeholder="Enter your callsign..." name="name" value="{{name}}" />
+  </div>
+  <div class="join">
+    <input type="text" placeholder="Enter Passcode" name="code" value="{{code}}" />
+    <button type="submit" name="join">◢ ENTER CHANNEL ◣</button>
+  </div>
+  <button type="submit" name="create" class="create-btn">◢ GENERATE ACCESS CODE ◣</button>
+  {% if error %}
+  <ul>
+    <li>⚠ {{error}}</li>
+  </ul>
+  {% endif %}
+</form>
+
+<style>
+  /* Responsive improvements for home page */
+  @media screen and (max-width: 768px) {
+    .buttons {
+      padding: 30px 25px;
+    }
+
+    .buttons h2 {
+      font-size: 20px;
+    }
+
+    .buttons h3 {
+      font-size: 16px;
+    }
+  }
+
+  @media screen and (max-width: 480px) {
+    .buttons {
+      padding: 25px 20px;
+    }
+
+    .buttons h2 {
+      font-size: 18px;
+    }
+
+    .buttons h3 {
+      font-size: 14px;
+    }
+
+    .join {
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .join button {
+      width: 100%;
+    }
+
+    .input-group {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .input-group label {
+      text-align: left;
+      min-width: auto;
+    }
+  }
+</style>
+{% endblock %}

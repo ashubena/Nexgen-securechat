@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexGen™</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="{{url_for('static', filename='css/style.css')}}" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"
+    integrity="sha512-q/dWJ3kcmjBLU4Qc47E4A9kTB4m3wuTY7vkFJDTZKjTs8jhyGQnaUrxa0Ytd0ssMZhbNua9hE+E7Qv1j+DyZwA=="
+    crossorigin="anonymous"></script>
+</head>
+
+<body>
+
+  <header class="main-header">
+    <div class="header-glow"></div>
+    <div class="header-neon-border"></div>
+    <div class="header-content">
+
+      <div class="header-left">
+        <div class="header-status">
+          <span class="status-indicator"></span>
+          <span class="status-label">ENCRYPTED</span>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <h1 class="brand-name">NexGen™</h1>
+        <div class="header-subtitle">A Secure Chat Application with File Sharing</div>
+      </div>
+
+      <div class="header-right">
+        <div id="digital-clock" class="header-clock"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">{% block content %} {% endblock %}</div>
+
+  <footer class="main-footer">
+    <div class="footer-glow"></div>
+    <div class="footer-content">
+      <div class="footer-section">
+        <span class="footer-brand">NexGen™</span>
+        <span class="footer-version">v2.0</span>
+      </div>
+      <div class="footer-section footer-center">
+        <span class="footer-status">
+          <span class="footer-icon">🔒</span>
+          END-TO-END ENCRYPTION ACTIVE
+        </span>
+      </div>
+      <div class="footer-section footer-right">
+        <span class="footer-copyright">© 2025 All Rights Reserved</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function updateClock() {
+      const clock = document.getElementById('digital-clock');
+      if (clock) {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+        clock.textContent = `${hours}:${minutes}:${seconds}`;
+      }
+    }
+
+    // Update clock immediately and then every second
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+
+</html>

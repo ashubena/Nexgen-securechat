@@ -1,0 +1,479 @@
+{% extends 'base.html' %} {% block content %}
+<div class="lobby-container">
+
+    <div class="user-header">
+        <div class="user-info">
+            <span class="user-label">OPERATIVE:</span>
+            <span class="username">{{ username }}</span>
+        </div>
+        <a href="/logout" class="logout-btn">◢ DISCONNECT ◣</a>
+    </div>
+
+    <div class="lobby-grid">
+
+        <div class="lobby-panel">
+            <h2>◢ YOUR CHANNELS ◣</h2>
+
+            <form method="post" action="/create-room" class="create-room-form">
+                <div class="form-group">
+                    <label>CHANNEL NAME</label>
+                    <input type="text" name="room_name" placeholder="Enter channel name..." required>
+                </div>
+                <div class="form-group checkbox-group">
+                    <label>
+                        <input type="checkbox" name="is_public" checked>
+                        <span>MAKE PUBLIC</span>
+                    </label>
+                </div>
+                <button type="submit" class="create-btn">◢ CREATE NEW CHANNEL ◣</button>
+            </form>
+
+            <div class="rooms-section">
+                <h3>ACTIVE CHANNELS</h3>
+                <div class="rooms-list">
+                    {% if user_rooms %}
+                    {% for room in user_rooms %}
+                    <div class="room-card user-room">
+                        <div class="room-header">
+                            <span class="room-code">{{ room.code }}</span>
+                            {% if room.is_admin %}
+                            <span class="admin-badge">ADMIN</span>
+                            {% endif %}
+                        </div>
+                        <div class="room-name">{{ room.name }}</div>
+                        <div class="room-stats">
+                            <span>👤 {{ room.member_count }}</span>
+                            {% if room.is_admin and room.pending_count > 0 %}
+                            <span class="pending-badge">{{ room.pending_count }} pending</span>
+                            {% endif %}
+                        </div>
+                        <a href="/room?code={{ room.code }}" class="join-btn">◢ ENTER ◣</a>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="empty-state">
+                        No active channels. Create one or join from available channels.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="lobby-panel">
+            <h2>◢ AVAILABLE CHANNELS ◣</h2>
+
+            {% if pending_rooms %}
+            <div class="pending-section">
+                <h3>⏳ PENDING REQUESTS</h3>
+                {% for room in pending_rooms %}
+                <div class="pending-item">
+                    <span class="pending-code">{{ room }}</span>
+                    <span class="pending-status">Waiting for approval...</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="rooms-section">
+                <h3>PUBLIC CHANNELS</h3>
+                <div class="rooms-list">
+                    {% if public_rooms %}
+                    {% for room in public_rooms %}
+                    <div class="room-card">
+                        <div class="room-header">
+                            <span class="room-code">{{ room.code }}</span>
+                        </div>
+                        <div class="room-name">{{ room.name }}</div>
+                        <div class="room-info">
+                            <span>ADMIN: {{ room.admin }}</span>
+                            <span>👤 {{ room.member_count }}</span>
+                        </div>
+                        <form method="post" action="/request-join/{{ room.code }}" style="margin-top: 10px;">
+                            <button type="submit" class="join-btn">◢ REQUEST ACCESS ◣</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="empty-state">
+                        No public channels available. Create your own!
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if message %}
+    <div class="lobby-message {% if error %}error{% else %}success{% endif %}">
+        {% if error %}⚠{% else %}✓{% endif %} {{ message }}
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .lobby-container {
+        width: 100%;
+        max-width: 1500px;
+        /* Slightly reduced to prevent edge hitting */
+        margin: 0 auto;
+        padding: 30px 60px;
+        /* Drastically increased padding */
+        box-sizing: border-box;
+        /* Ensure padding is inside width */
+    }
+
+    .user-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px 20px;
+        background: rgba(10, 10, 15, 0.9);
+        border: 2px solid var(--medium-purple);
+        margin-bottom: 25px;
+        clip-path: polygon(0 8px, 8px 0, calc(100% - 8px) 0, 100% 8px,
+                100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+
+    .user-info {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .user-label {
+        color: var(--medium-purple);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+    }
+
+    .username {
+        color: var(--pale-purple);
+        font-size: 16px;
+        font-weight: bold;
+        font-family: 'Courier New', monospace;
+        text-shadow: 0 0 10px rgba(224, 170, 255, 0.5);
+    }
+
+    .logout-btn {
+        background: transparent;
+        border: 2px solid var(--medium-purple);
+        color: #ff6b9d;
+        padding: 8px 20px;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+        transition: all 0.3s ease;
+    }
+
+    .logout-btn:hover {
+        background: rgba(255, 68, 68, 0.2);
+        border-color: #ff6b9d;
+        box-shadow: 0 0 15px rgba(255, 107, 157, 0.4);
+    }
+
+    .lobby-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+    }
+
+    .lobby-panel {
+        background: rgba(10, 10, 15, 0.85);
+        border: 2px solid var(--medium-purple);
+        padding: 25px;
+        clip-path: polygon(0 12px, 12px 0, calc(100% - 12px) 0, 100% 12px,
+                100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px));
+        box-shadow: 0 0 25px rgba(123, 44, 191, 0.3);
+    }
+
+    .lobby-panel h2 {
+        margin-top: 0;
+        margin-bottom: 25px;
+        font-size: 18px;
+        text-align: center;
+    }
+
+    .lobby-panel h3 {
+        font-size: 13px;
+        margin: 20px 0 15px 0;
+    }
+
+    .create-room-form {
+        background: rgba(123, 44, 191, 0.1);
+        border: 1px solid var(--primary-purple);
+        padding: 20px;
+        margin-bottom: 25px;
+    }
+
+    .form-group {
+        margin-bottom: 15px;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--light-purple);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+    }
+
+    .form-group input[type="text"] {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .checkbox-group label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--medium-purple);
+    }
+
+    .create-btn {
+        width: 100%;
+    }
+
+    .rooms-section {
+        margin-top: 20px;
+    }
+
+    .rooms-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-height: 450px;
+        overflow-y: auto;
+        padding-right: 5px;
+    }
+
+    .rooms-list::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .rooms-list::-webkit-scrollbar-track {
+        background: rgba(10, 10, 15, 0.5);
+    }
+
+    .rooms-list::-webkit-scrollbar-thumb {
+        background: var(--medium-purple);
+        border-radius: 0;
+    }
+
+    .room-card {
+        background: rgba(123, 44, 191, 0.08);
+        border: 1px solid var(--primary-purple);
+        border-left: 3px solid var(--medium-purple);
+        padding: 15px;
+        transition: all 0.3s ease;
+    }
+
+    .room-card:hover {
+        background: rgba(123, 44, 191, 0.15);
+        border-left-color: var(--light-purple);
+        box-shadow: 0 0 15px rgba(123, 44, 191, 0.3);
+        transform: translateX(3px);
+    }
+
+    .user-room {
+        border-left-color: var(--cyber-purple);
+    }
+
+    .room-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+    .room-code {
+        font-family: 'Courier New', monospace;
+        font-weight: bold;
+        color: var(--light-purple);
+        font-size: 16px;
+        letter-spacing: 2px;
+    }
+
+    .admin-badge {
+        background: var(--medium-purple);
+        color: #fff;
+        padding: 2px 8px;
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 1px;
+    }
+
+    .room-name {
+        color: var(--pale-purple);
+        font-size: 14px;
+        margin-bottom: 8px;
+    }
+
+    .room-stats,
+    .room-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: var(--cyber-purple);
+        margin-bottom: 10px;
+    }
+
+    .pending-badge {
+        background: rgba(255, 187, 68, 0.2);
+        color: #ffbb44;
+        padding: 2px 8px;
+        font-size: 9px;
+        font-weight: 600;
+        border: 1px solid #ffbb44;
+    }
+
+    .join-btn {
+        display: block;
+        width: 100%;
+        background: linear-gradient(135deg, rgba(123, 44, 191, 0.2) 0%, rgba(157, 78, 221, 0.2) 100%);
+        border: 2px solid var(--medium-purple);
+        color: #fff;
+        padding: 8px;
+        text-align: center;
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+        transition: all 0.3s ease;
+    }
+
+    .join-btn:hover {
+        background: linear-gradient(135deg, rgba(123, 44, 191, 0.4) 0%, rgba(157, 78, 221, 0.4) 100%);
+        box-shadow: 0 0 15px rgba(157, 78, 221, 0.5);
+        border-color: var(--light-purple);
+    }
+
+    .pending-section {
+        background: rgba(255, 187, 68, 0.05);
+        border: 1px solid rgba(255, 187, 68, 0.3);
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+
+    .pending-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(255, 187, 68, 0.2);
+        font-size: 12px;
+    }
+
+    .pending-item:last-child {
+        border-bottom: none;
+    }
+
+    .pending-code {
+        font-family: 'Courier New', monospace;
+        font-weight: bold;
+        color: #ffbb44;
+    }
+
+    .pending-status {
+        color: var(--cyber-purple);
+        font-size: 10px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 30px;
+        color: var(--cyber-purple);
+        font-size: 12px;
+        font-style: italic;
+    }
+
+    .lobby-message {
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 15px 30px;
+        border-radius: 0;
+        border-left: 3px solid;
+        font-size: 13px;
+        z-index: 1000;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .lobby-message.success {
+        background: rgba(68, 255, 136, 0.15);
+        border-color: #44ff88;
+        color: #44ff88;
+    }
+
+    .lobby-message.error {
+        background: rgba(255, 68, 68, 0.15);
+        border-color: #ff4444;
+        color: #ff6b9d;
+    }
+
+    /* Responsive improvements for lobby */
+    @media screen and (max-width: 768px) {
+        .lobby-container {
+            padding: 15px 10px;
+        }
+
+        .user-header {
+            padding: 12px 15px;
+        }
+
+        .lobby-panel {
+            padding: 20px 15px;
+        }
+
+        .lobby-panel h2 {
+            font-size: 16px;
+        }
+
+        .rooms-list {
+            max-height: 350px;
+        }
+    }
+
+    @media screen and (max-width: 480px) {
+        .user-header {
+            padding: 10px;
+        }
+
+        .username {
+            font-size: 14px;
+        }
+
+        .logout-btn {
+            padding: 6px 15px;
+            font-size: 10px;
+        }
+
+        .lobby-panel h2 {
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .create-room-form {
+            padding: 15px;
+        }
+
+        .room-card {
+            padding: 12px;
+        }
+
+        .room-code {
+            font-size: 14px;
+        }
+    }
+</style>
+{% endblock %}
